@@ -46,7 +46,11 @@
 
 <div align="center">
   <a href="https://axiom-stat.github.io/unicode-guard/">
-    <img src="./assets/playground-preview.png" alt="unicode-guard interactive forensic browser inspector showing a decoded hidden Unicode Tag prompt injection" width="880" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/playground-preview-dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="./assets/playground-preview.png" />
+      <img src="./assets/playground-preview-dark.png" alt="unicode-guard interactive forensic browser inspector showing a decoded hidden Unicode Tag prompt injection" width="880" />
+    </picture>
   </a>
   <br />
   <sub>Click the preview to launch the 100% client-side inspector at <a href="https://axiom-stat.github.io/unicode-guard/">axiom-stat.github.io/unicode-guard</a> (zero server calls, 30/30 parity with Python)</sub>

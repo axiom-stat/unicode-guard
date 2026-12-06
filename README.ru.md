@@ -31,7 +31,11 @@
 
 <div align="center">
   <a href="https://axiom-stat.github.io/unicode-guard/">
-    <img src="./assets/playground-preview.png" alt="Интерактивный браузерный инспектор unicode-guard" width="880" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/playground-preview-dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="./assets/playground-preview.png" />
+      <img src="./assets/playground-preview-dark.png" alt="Интерактивный браузерный инспектор unicode-guard" width="880" />
+    </picture>
   </a>
   <br />
   <sub>Работает локально в браузере без отправки данных на сервер: <a href="https://axiom-stat.github.io/unicode-guard/">axiom-stat.github.io/unicode-guard</a> (30/30 паритет с Python)</sub>
