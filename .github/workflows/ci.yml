@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Bytecode check
+        run: python -m compileall -q src tests
+
+      - name: Install build backend and package in editable mode
+        run: |
+          python -m pip install --upgrade "setuptools>=61.0"
+          python -m pip install --no-deps --no-build-isolation -e .
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: CLI smoke checks
+        run: |
+          printf 'Release v2.4 clean text' | unicode-guard inspect --json --fail-on-findings
+          set +e
+          python -c "import sys; sys.stdout.write('hi' + chr(0xE0061) + chr(0xE0062))" | unicode-guard inspect --json --fail-on-findings
+          status=$?
+          set -e
+          test "$status" -eq 1
+
+  js-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify browser engine parity against parity_vectors.json
+        run: |
+          node - <<'EOF'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+
+          const html = fs.readFileSync("docs/index.html", "utf8");
+          const match = html.match(/<script id="ug-engine">([\s\S]*?)<\/script>/);
+          assert.ok(match, "Missing #ug-engine script in docs/index.html");
+
+          const sandbox = {};
+          sandbox.globalThis = sandbox;
+          vm.runInNewContext(match[1], sandbox);
+          const ug = sandbox.UnicodeGuard;
+          assert.ok(ug && typeof ug.sanitize === "function" && typeof ug.inspect === "function");
+
+          const norm = (val) => JSON.parse(JSON.stringify(val));
+          const vectors = JSON.parse(fs.readFileSync("tests/parity_vectors.json", "utf8"));
+          let checked = 0;
+          for (const entry of vectors) {
+            for (const [policy, expected] of Object.entries(entry.policies)) {
+              const res = norm(ug.sanitize(entry.input, policy));
+              const rep = norm(ug.inspect(entry.input, policy));
+              assert.strictEqual(res.sanitized, expected.sanitized, `${entry.id}/${policy} sanitized`);
+              assert.strictEqual(res.changed, expected.changed, `${entry.id}/${policy} changed`);
+              assert.deepStrictEqual(res.decoded_tags, expected.decoded_tags, `${entry.id}/${policy} decoded_tags`);
+              assert.strictEqual(res.risk_score, expected.risk_score, `${entry.id}/${policy} risk_score`);
+              assert.deepStrictEqual(res.stats, expected.stats, `${entry.id}/${policy} stats`);
+              assert.deepStrictEqual(res.findings, expected.findings, `${entry.id}/${policy} findings`);
+              assert.strictEqual(rep.risk_score, expected.risk_score, `${entry.id}/${policy} inspect risk_score`);
+              assert.deepStrictEqual(rep.decoded_tags, expected.decoded_tags, `${entry.id}/${policy} inspect decoded_tags`);
+              assert.deepStrictEqual(rep.findings, expected.findings, `${entry.id}/${policy} inspect findings`);
+              checked += 1;
+            }
+          }
+          assert.ok(checked >= 30, `Expected at least 30 vector-policy checks, got ${checked}`);
+          console.log(`JS parity verified: ${checked}/${checked} cases matched`);
+          EOF
